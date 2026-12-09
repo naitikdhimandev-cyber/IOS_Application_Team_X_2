@@ -152,7 +152,7 @@ struct OutingDetailView: View {
         }
     }
     
-    var body: some View {
+    private var contentGroup: some View {
         Group {
             if let outing = outing {
                 VStack(spacing: 0) {
@@ -478,6 +478,12 @@ struct OutingDetailView: View {
                 }
             }
         }
+    }
+
+    /// Split into several computed properties: one huge modifier chain makes the Swift compiler
+    /// give up type-checking ("unable to type-check this expression in reasonable time").
+    private var lifecycleContent: some View {
+        contentGroup
         .onAppear {
             lastReadMsgCount = UserDefaults.standard.integer(forKey: "last_read_msg_count_\(outingId)")
             if selectedSubTab == .chat, let o = outing {
@@ -508,6 +514,10 @@ struct OutingDetailView: View {
             }
             updateChatHeartbeat()
         }
+    }
+
+    var body: some View {
+        lifecycleContent
         .onChange(of: outing?.messages.count) { _, newCount in
             if selectedSubTab == .chat, let cnt = newCount {
                 markChatAsRead(count: cnt)
