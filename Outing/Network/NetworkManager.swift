@@ -845,7 +845,7 @@ private let productionServerBaseURL: String = {
             return trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed
         }
     }
-    return "https://ios-app-backend-qjc7.vercel.app"
+    return "https://ios-application-backend-2.vercel.app"
 }()
 
 /// Debug-only logging. Release builds print nothing, so no names, tokens or locations reach device logs.
