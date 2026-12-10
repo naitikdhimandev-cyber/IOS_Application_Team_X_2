@@ -487,10 +487,21 @@ final class OutingDiskCache {
         }
     }
     
+    /// Stable cache key for a URL. Swift's `hashValue` is randomised on every app launch, which made the on-disk
+    /// image cache miss after each restart (and leave orphaned files behind). FNV-1a is the same on every launch.
+    static func stableKey(_ string: String) -> String {
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in string.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100000001b3
+        }
+        return String(hash, radix: 16)
+    }
+    
     // Asynchronous loader with 2-tier cache (RAM + Disk)
     func loadImage(from urlString: String?) async -> UIImage? {
         guard let urlString = urlString, !urlString.isEmpty else { return nil }
-        let key = String(urlString.hashValue)
+        let key = OutingDiskCache.stableKey(urlString)
         if let cached = cachedImage(forKey: key) {
             return cached
         }
@@ -551,14 +562,23 @@ struct CachedRemoteImage<Placeholder: View>: View {
             }
         }
         .task(id: urlString) {
-            let key = cacheKey ?? (urlString != nil ? String(urlString!.hashValue) : "")
+            let key = cacheKey ?? (urlString.map { OutingDiskCache.stableKey($0) } ?? "")
             if !key.isEmpty, let cached = OutingDiskCache.shared.cachedImage(forKey: key) {
                 self.image = cached
                 return
             }
-            if let loaded = await OutingDiskCache.shared.loadImage(from: urlString) {
-                withAnimation(.easeIn(duration: 0.2)) {
-                    self.image = loaded
+            // One retry: the first request often fails on a weak connection, and without this the card would
+            // keep showing the placeholder until the screen is rebuilt.
+            for attempt in 0..<2 {
+                if let loaded = await OutingDiskCache.shared.loadImage(from: urlString) {
+                    withAnimation(.easeIn(duration: 0.2)) {
+                        self.image = loaded
+                    }
+                    return
+                }
+                if attempt == 0 {
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    if Task.isCancelled { return }
                 }
             }
         }
@@ -629,7 +649,7 @@ struct MemoryDTO: Codable, Identifiable {
             return image
         }
         if let url = image_url, !url.isEmpty,
-           let cached = OutingDiskCache.shared.cachedImage(forKey: String(url.hashValue)) {
+           let cached = OutingDiskCache.shared.cachedImage(forKey: OutingDiskCache.stableKey(url)) {
             return cached
         }
         return nil
@@ -853,6 +873,12 @@ private let productionServerBaseURL: String = {
     }
     return "https://ios-application-backend-2.vercel.app"
 }()
+
+/// Non-negative hash of a string that is identical on every launch (unlike `hashValue`, which is re-randomised per
+/// launch and made avatar colours change on each start; `abs(hashValue)` can also trap on Int.min).
+func stableHash(_ string: String) -> Int {
+    string.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
+}
 
 /// Debug-only logging. Release builds print nothing, so no names, tokens or locations reach device logs.
 @inline(__always)

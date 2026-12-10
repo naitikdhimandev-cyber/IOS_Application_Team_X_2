@@ -60,7 +60,7 @@ final class LinkMetadataService {
         let cleaned = extractCleanUrl(from: urlString)
         guard let url = URL(string: cleaned), url.scheme != nil else { return nil }
         
-        let key = "link_\(cleaned.hashValue)"
+        let key = "link_\(OutingDiskCache.stableKey(cleaned))"
         
         // 1. Check in-memory cache
         if let cached = memoryCache[cleaned] {

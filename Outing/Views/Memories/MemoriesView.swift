@@ -1043,7 +1043,7 @@ struct OutingGalleryDetailView: View {
             Color(hex: "FF6542"), Color(hex: "7C3AED"), Color(hex: "10B981"),
             Color(hex: "3B82F6"), Color(hex: "F59E0B"), Color(hex: "EC4899")
         ]
-        let hash = abs(name.hashValue)
+        let hash = stableHash(name)
         return colors[hash % colors.count]
     }
     

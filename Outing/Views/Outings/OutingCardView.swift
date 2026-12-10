@@ -176,7 +176,7 @@ struct OutingCardView: View {
             Color.indigo,
             Color.pink
         ]
-        let hash = abs(name.hashValue)
+        let hash = stableHash(name)
         return colors[hash % colors.count]
     }
 }

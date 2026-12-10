@@ -2039,7 +2039,7 @@ struct OutingDetailView: View {
     
     private func colorForUser(_ name: String) -> Color {
         let colors: [Color] = [OutingTheme.brandOrange, Color.blue, Color.purple, Color.teal, Color.indigo]
-        let hash = abs(name.hashValue)
+        let hash = stableHash(name)
         return colors[hash % colors.count]
     }
     
