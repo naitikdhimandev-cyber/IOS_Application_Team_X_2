@@ -20,6 +20,8 @@ struct OutingDetailView: View {
     // Overview States
     @State private var showingCalendarAlert = false
     @State private var showingRSVPErrorAlert = false
+    @State private var lockErrorMessage: String? = nil
+    @State private var showingLockError = false
     @State private var pendingRSVPStatus: String? = nil
     @State private var calendarAlertMessage = ""
     @State private var etaStatusText: String? = nil
@@ -500,6 +502,11 @@ struct OutingDetailView: View {
             NetworkManager.shared.sendChatPresence(outingId: outingId, active: false)
             HapticFeedbackEngine.stopHeartbeatScanner()
         }
+        .alert("Can't lock yet", isPresented: $showingLockError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(lockErrorMessage ?? "")
+        }
         .onChange(of: selectedSubTab) { oldTab, newTab in
             if newTab == .chat, let o = outing {
                 markChatAsRead(count: o.messages.count)
@@ -655,22 +662,21 @@ struct OutingDetailView: View {
                             .foregroundColor(OutingTheme.brandOrange)
                     }
                     
-                    HStack(spacing: 8) {
-                        ForEach(["Going", "Maybe", "Can't Go"], id: \.self) { status in
-                            let isSelected = currentUserRSVP?.status.lowercased() == status.lowercased()
-                            Button {
-                                updateRSVP(to: status)
-                            } label: {
-                                Text(status)
-                                    .font(.subheadline.bold())
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(isSelected ? OutingTheme.brandOrange : OutingTheme.elevatedCard)
-                                    .foregroundColor(isSelected ? .white : OutingTheme.primaryText)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            }
+                    Picker("Your RSVP", selection: Binding(
+                        get: {
+                            let cur = currentUserRSVP?.status.lowercased() ?? ""
+                            return ["going", "maybe", "can't go"].contains(cur) ? cur : ""
+                        },
+                        set: { newValue in
+                            let map = ["going": "Going", "maybe": "Maybe", "can't go": "Can't Go"]
+                            if let status = map[newValue] { updateRSVP(to: status) }
                         }
+                    )) {
+                        Text("Going").tag("going")
+                        Text("Maybe").tag("maybe")
+                        Text("Can't Go").tag("can't go")
                     }
+                    .pickerStyle(.segmented)
                     
                     // Attendee List
                     VStack(alignment: .leading, spacing: 8) {
@@ -1548,7 +1554,11 @@ struct OutingDetailView: View {
                                 let gen = UINotificationFeedbackGenerator()
                                 gen.notificationOccurred(.success)
                                 Task {
-                                    _ = await NetworkManager.shared.lockCard(outingId: outing.id, cardId: card.id, userId: currentUserId)
+                                    let ok = await NetworkManager.shared.lockCard(outingId: outing.id, cardId: card.id, userId: currentUserId)
+                                    if !ok {
+                                        lockErrorMessage = NetworkManager.shared.lockError ?? "Couldn't lock this spot."
+                                        showingLockError = true
+                                    }
                                 }
                             } label: {
                                 HStack(spacing: 6) {

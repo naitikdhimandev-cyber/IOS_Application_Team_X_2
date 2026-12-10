@@ -1983,6 +1983,8 @@ final class NetworkManager {
     /// Cards whose like is currently being saved. A second tap on the same card while the first is still in flight
     /// is ignored; otherwise two toggles race and the heart and the number end up wrong.
     private var voteInFlight = Set<String>()
+    /// Last reason the server refused a card lock (shown to the user).
+    var lockError: String? = nil
     
     func voteCard(outingId: String, cardId: String) async {
         guard !voteInFlight.contains(cardId) else { return }
@@ -2089,43 +2091,27 @@ final class NetworkManager {
     // MARK: - Lock Card with Member Consensus ("Swipe to Lock")
     func lockCard(outingId: String, cardId: String, userId: String? = nil) async -> Bool {
         let uid = userId ?? AuthManager.shared.currentUser?.id ?? "local-user"
-        
-        // Optimistic local update
-        await MainActor.run {
-            if let outingIndex = self.outings.firstIndex(where: { $0.id == outingId }),
-               let cardIndex = self.outings[outingIndex].cards.firstIndex(where: { $0.id == cardId }) {
-                var currentLocks = self.outings[outingIndex].cards[cardIndex].locked_by ?? []
-                if !currentLocks.contains(uid) {
-                    currentLocks.append(uid)
-                    self.outings[outingIndex].cards[cardIndex].locked_by = currentLocks
-                }
-                
-                let totalMembers = max(1, self.outings[outingIndex].rsvps.filter { $0.status.lowercased() == "going" || $0.status.lowercased() == "invited" }.count)
-                if currentLocks.count >= totalMembers {
-                    self.outings[outingIndex].cards[cardIndex].is_locked = 1
-                    self.outings[outingIndex].is_locked = 1
-                    self.outings[outingIndex].locked_card_id = cardId
-                    self.outings[outingIndex].venue_name = self.outings[outingIndex].cards[cardIndex].name
-                    self.outings[outingIndex].venue_category = self.outings[outingIndex].cards[cardIndex].category
-                    self.outings[outingIndex].venue_address = self.outings[outingIndex].cards[cardIndex].location_description
-                }
-                OutingDiskCache.shared.save(self.outings, forKey: "outings")
-            }
-        }
-        
+        lockError = nil
+        // No optimistic final lock: the server decides (all current members must like the spot), then we refetch.
         guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)/cards/\(cardId)/lock?user_id=\(uid)") else { return false }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        
         do {
-            let (_, response) = try await urlSession.data(for: request)
+            let (data, response) = try await urlSession.data(for: request)
             if let http = response as? HTTPURLResponse, http.statusCode == 200 {
                 await self.fetchOutings()
                 return true
             }
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let d = obj["detail"] as? String {
+                lockError = d
+            } else {
+                lockError = "Couldn't lock this spot. Please try again."
+            }
         } catch {
             devLog("Lock card error: \(error)")
+            lockError = "No connection. Please try again."
         }
+        await self.fetchOutings()   // drop any stale state
         return false
     }
     
