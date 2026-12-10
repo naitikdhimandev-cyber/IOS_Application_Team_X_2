@@ -435,7 +435,7 @@ struct DiscoverMapView: View {
                     Image(systemName: "star.fill")
                         .font(.system(size: 8))
                         .foregroundColor(.yellow)
-                    Text(String(format: "%.1f", spot.rating))
+                    Text(spot.ratingText)
                         .font(.system(size: 8, weight: .bold))
                         .foregroundColor(.white)
                 }
@@ -752,7 +752,7 @@ struct DiscoverMapView: View {
                             Image(systemName: "star.fill")
                                 .font(.system(size: 10))
                                 .foregroundColor(.yellow)
-                            Text(String(format: "%.1f", spot.rating))
+                            Text(spot.ratingText)
                                 .font(.caption.bold())
                                 .foregroundColor(OutingTheme.primaryText)
                         }
@@ -1197,7 +1197,7 @@ struct AddSpotToOutingSheet: View {
                     Image(systemName: "star.fill")
                         .font(.system(size: 10))
                         .foregroundColor(.yellow)
-                    Text(String(format: "%.1f", spot.rating))
+                    Text(spot.ratingText)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(OutingTheme.primaryText)
                 }

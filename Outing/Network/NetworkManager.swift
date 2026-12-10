@@ -570,7 +570,8 @@ struct ExploreSpotDTO: Codable, Identifiable {
     let id: String
     let name: String
     let category: String
-    let rating: Double
+    /// nil until real users rate the place; we never show invented ratings.
+    let rating: Double?
     let icon: String?
     let image_url: String?
     let gradient_start: String?
@@ -584,6 +585,11 @@ struct ExploreSpotDTO: Codable, Identifiable {
     
     var iconName: String {
         icon ?? "mappin.circle.fill"
+    }
+    
+    var ratingText: String {
+        guard let rating = rating, rating > 0 else { return "New" }
+        return String(format: "%.1f", rating)
     }
     
     var startColor: Color {

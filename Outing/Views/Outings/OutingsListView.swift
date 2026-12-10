@@ -889,7 +889,7 @@ struct ExploreSpotCard: View {
                     Image(systemName: "star.fill")
                         .font(.system(size: 10))
                         .foregroundColor(.yellow)
-                    Text(String(format: "%.1f", spot.rating))
+                    Text(spot.ratingText)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(.white)
                 }
@@ -1349,7 +1349,7 @@ struct ExplorePlaceRowCard: View {
                         Image(systemName: "star.fill")
                             .font(.system(size: 10))
                             .foregroundColor(.yellow)
-                        Text(String(format: "%.1f", spot.rating))
+                        Text(spot.ratingText)
                             .font(.system(size: 11, weight: .black))
                             .foregroundColor(.white)
                     }
