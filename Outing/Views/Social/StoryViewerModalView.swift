@@ -55,7 +55,10 @@ struct StoryViewerModalView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if let imgUrl = story.image_url, !imgUrl.isEmpty {
                         CachedRemoteImage(urlString: imgUrl) {
-                            Color.black
+                            ZStack {
+                                Color(white: 0.1)
+                                ProgressView().tint(.white)
+                            }
                         }
                         .aspectRatio(contentMode: .fit)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
