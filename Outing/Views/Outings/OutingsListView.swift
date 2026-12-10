@@ -207,9 +207,6 @@ struct OutingsListView: View {
                     }
                 )
             }
-            .sheet(isPresented: $showingAlertsSheet) {
-                AlertsView()
-            }
             .sheet(item: $selectedMemoryForDetails) { memory in
                 FriendCircleMemoryDetailSheet(
                     memory: memory,
@@ -281,6 +278,9 @@ struct OutingsListView: View {
                         .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
                     }
                     .buttonStyle(.plain)
+                    .sheet(isPresented: $showingAlertsSheet) {
+                        AlertsView()
+                    }
                     
                     // Separate Coral "+" Circle Button
                     Button {

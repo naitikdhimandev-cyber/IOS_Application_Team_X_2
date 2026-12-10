@@ -89,6 +89,11 @@ struct AlertsView: View {
                 .frame(maxWidth: .infinity)
             }
             .navigationBarBackButtonHidden(true)
+            .task {
+                // Opening Alerts should show the newest invites, not whatever was cached when the app last synced.
+                await net.fetchOutings()
+                await net.fetchCrews()
+            }
             .sheet(item: $selectedInviteOuting) { outing in
                 OutingInviteDetailSheet(outing: outing) { joinedOuting in
                     selectedInviteOuting = nil
@@ -182,7 +187,7 @@ struct AlertsView: View {
                             
                             Spacer()
                             
-                            Text("1 min ago")
+                            Text("New")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Color(hex: "64748B"))
                         }
@@ -405,8 +410,13 @@ struct OutingInviteDetailSheet: View {
     
     var isAlreadyGoing: Bool {
         hasJoined || outing.rsvps.contains { r in
-            r.user_name.lowercased() == currentUserName.lowercased() &&
-            r.status.lowercased() == "going"
+            let isMe: Bool
+            if let uid = AuthManager.shared.currentUser?.id, let rid = r.user_id, !rid.isEmpty {
+                isMe = rid == uid
+            } else {
+                isMe = r.user_name.lowercased() == currentUserName.lowercased()
+            }
+            return isMe && r.status.lowercased() == "going"
         }
     }
     
