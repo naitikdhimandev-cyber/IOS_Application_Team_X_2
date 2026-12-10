@@ -1980,7 +1980,14 @@ final class NetworkManager {
     }
     
     // MARK: - Vote Real Card in Database (Optimistic & Reactive)
+    /// Cards whose like is currently being saved. A second tap on the same card while the first is still in flight
+    /// is ignored; otherwise two toggles race and the heart and the number end up wrong.
+    private var voteInFlight = Set<String>()
+    
     func voteCard(outingId: String, cardId: String) async {
+        guard !voteInFlight.contains(cardId) else { return }
+        voteInFlight.insert(cardId)
+        defer { voteInFlight.remove(cardId) }
         let userId = AuthManager.shared.currentUser?.id ?? "guest"
         let userName = AuthManager.shared.currentUser?.fullName ?? ""
         
@@ -1993,11 +2000,11 @@ final class NetworkManager {
                 
                 if alreadyVoted {
                     votesList.removeAll { $0 == userId || $0 == userName }
-                    self.outings[outingIndex].cards[cardIndex].votes = max(0, self.outings[outingIndex].cards[cardIndex].votes - 1)
                 } else {
                     votesList.append(userId)
-                    self.outings[outingIndex].cards[cardIndex].votes += 1
                 }
+                // The number is always the number of people who liked it, so it can never drift from the heart.
+                self.outings[outingIndex].cards[cardIndex].votes = votesList.count
                 self.outings[outingIndex].cards[cardIndex].voted_by = votesList
                 OutingDiskCache.shared.save(self.outings, forKey: "outings")
             }
@@ -2014,9 +2021,11 @@ final class NetworkManager {
                     await MainActor.run {
                         if let outingIndex = self.outings.firstIndex(where: { $0.id == outingId }),
                            let cardIndex = self.outings[outingIndex].cards.firstIndex(where: { $0.id == cardId }) {
-                            self.outings[outingIndex].cards[cardIndex].votes = updatedCard.votes
                             if let serverVotedBy = updatedCard.voted_by {
                                 self.outings[outingIndex].cards[cardIndex].voted_by = serverVotedBy
+                                self.outings[outingIndex].cards[cardIndex].votes = serverVotedBy.count
+                            } else {
+                                self.outings[outingIndex].cards[cardIndex].votes = updatedCard.votes
                             }
                             if let serverLockedBy = updatedCard.locked_by {
                                 self.outings[outingIndex].cards[cardIndex].locked_by = serverLockedBy
@@ -2030,7 +2039,9 @@ final class NetworkManager {
                 await fetchOutings()
             }
         } catch {
+            // No connection: undo the optimistic like instead of leaving a heart the server never received.
             devLog("Vote card error: \(error)")
+            await fetchOutings()
         }
     }
     

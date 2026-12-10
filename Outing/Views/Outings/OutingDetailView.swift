@@ -1391,7 +1391,7 @@ struct OutingDetailView: View {
                         HStack(spacing: 5) {
                             Image(systemName: hasVoted ? "heart.fill" : "heart")
                                 .foregroundColor(hasVoted ? Color(hex: "FF3B30") : OutingTheme.secondaryText)
-                            Text("\(card.votes)")
+                            Text("\(card.voted_by?.count ?? card.votes)")
                                 .font(.subheadline.bold())
                                 .foregroundColor(hasVoted ? Color(hex: "FF3B30") : OutingTheme.primaryText)
                         }
@@ -1399,7 +1399,9 @@ struct OutingDetailView: View {
                         .padding(.vertical, 7)
                         .background(hasVoted ? Color(hex: "FF3B30").opacity(0.12) : OutingTheme.elevatedCard)
                         .clipShape(Capsule())
+                        .contentShape(Capsule())
                     }
+                    .buttonStyle(.plain)
                 }
             }
             
