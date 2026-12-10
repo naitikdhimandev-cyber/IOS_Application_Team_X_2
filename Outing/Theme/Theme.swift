@@ -185,7 +185,9 @@ struct PersonAvatar: View {
     }
     
     private var fallbackColor: Color {
-        if let hex = colorHex, !hex.isEmpty { return Color(hex: hex) }
+        let cleaned = (colorHex ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "# ")).lowercased()
+        // Only trust a proper 6-digit colour that isn't black (an empty/invalid value used to render black).
+        if cleaned.count == 6, cleaned.allSatisfy({ $0.isHexDigit }), cleaned != "000000" { return Color(hex: cleaned) }
         let palette: [Color] = [
             Color(red: 255/255, green: 100/255, blue: 51/255), .blue, .purple, .teal, .indigo, .pink, .orange
         ]

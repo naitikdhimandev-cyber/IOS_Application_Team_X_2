@@ -291,49 +291,8 @@ struct SocialView: View {
                                             .frame(width: 70, height: 70)
                                     }
                                     
-                                    // User Profile Photo Cover
-                                    Group {
-                                        if group.isCurrentUser, let photo = AuthManager.shared.currentUser?.uiImage {
-                                            Image(uiImage: photo)
-                                                .resizable()
-                                                .aspectRatio(contentMode: .fill)
-                                        } else if let avatar = group.userAvatar, !avatar.isEmpty {
-                                            if let data = Data(base64Encoded: avatar), let img = UIImage(data: data) {
-                                                Image(uiImage: img)
-                                                    .resizable()
-                                                    .aspectRatio(contentMode: .fill)
-                                            } else {
-                                                CachedRemoteImage(urlString: avatar) {
-                                                    Circle().fill(OutingTheme.cardBackground)
-                                                }
-                                                .aspectRatio(contentMode: .fill)
-                                            }
-                                        } else if let asset = assetForFriend(group.userName) {
-                                            Image(asset)
-                                                .resizable()
-                                                .aspectRatio(contentMode: .fill)
-                                        } else if let lastMoment = group.moments.last, let uiImg = lastMoment.uiImage {
-                                            Image(uiImage: uiImg)
-                                                .resizable()
-                                                .aspectRatio(contentMode: .fill)
-                                        } else {
-                                            Circle()
-                                                .fill(
-                                                    LinearGradient(
-                                                        colors: [Color(hex: "FF6542"), Color(hex: "FF855D")],
-                                                        startPoint: .topLeading,
-                                                        endPoint: .bottomTrailing
-                                                    )
-                                                )
-                                                .overlay(
-                                                    Text(String(group.userName.prefix(1)).uppercased())
-                                                        .font(.system(size: 20, weight: .bold))
-                                                        .foregroundColor(.white)
-                                                )
-                                        }
-                                    }
-                                    .frame(width: 60, height: 60)
-                                    .clipShape(Circle())
+                                    // Profile photo if allowed (you / friends), otherwise initial on a colour
+                                    PersonAvatar(userId: group.userId, name: group.userName, size: 60, imageBase64: group.userAvatar)
                                 }
                                 
                                 // Label under circle
@@ -628,31 +587,8 @@ struct SocialView: View {
                             SharedActivityView(friendName: friend.full_name, friendUsername: friend.username)
                         } label: {
                             HStack(spacing: 14) {
-                                // Friend Avatar
-                                Group {
-                                    if let uiImg = friend.uiImage {
-                                        Image(uiImage: uiImg)
-                                            .resizable()
-                                            .aspectRatio(contentMode: .fill)
-                                            .frame(width: 44, height: 44)
-                                            .clipShape(Circle())
-                                    } else if let assetName = assetForFriend(friend.full_name) {
-                                        Image(assetName)
-                                            .resizable()
-                                            .aspectRatio(contentMode: .fill)
-                                            .frame(width: 44, height: 44)
-                                            .clipShape(Circle())
-                                    } else {
-                                        Circle()
-                                            .fill(Color(hex: friend.avatar_color))
-                                            .frame(width: 44, height: 44)
-                                            .overlay(
-                                                Text(String(friend.full_name.prefix(1)).uppercased())
-                                                    .font(.system(size: 16, weight: .bold))
-                                                    .foregroundColor(.white)
-                                            )
-                                    }
-                                }
+                                // Friend Avatar: photo if they set one, otherwise initial on their colour
+                                PersonAvatar(userId: friend.id, name: friend.full_name, size: 44, colorHex: friend.avatar_color, imageBase64: friend.profile_image_base64)
                                 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(friend.full_name)

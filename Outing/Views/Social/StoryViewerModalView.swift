@@ -140,36 +140,8 @@ struct StoryViewerModalView: View {
                     
                     // Header: User Info & Close Button
                     HStack(spacing: 12) {
-                        // User Avatar
-                        Group {
-                            if let avatar = userAvatar, !avatar.isEmpty {
-                                if let data = Data(base64Encoded: avatar), let img = UIImage(data: data) {
-                                    Image(uiImage: img)
-                                        .resizable()
-                                        .aspectRatio(contentMode: .fill)
-                                } else {
-                                    CachedRemoteImage(urlString: avatar) {
-                                        Circle().fill(OutingTheme.brandOrange)
-                                    }
-                                    .aspectRatio(contentMode: .fill)
-                                }
-                            } else if let uiImg = story.uiImage {
-                                Image(uiImage: uiImg)
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fill)
-                            } else {
-                                Circle()
-                                    .fill(OutingTheme.brandOrange)
-                                    .overlay(
-                                        Text(String((userName ?? story.user_name).prefix(1)).uppercased())
-                                            .font(.system(size: 14, weight: .bold))
-                                            .foregroundColor(.white)
-                                    )
-                            }
-                        }
-                        .frame(width: 38, height: 38)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+                        // User Avatar: photo if allowed, otherwise initial on a colour
+                        PersonAvatar(userId: story.user_id, name: userName ?? story.user_name, size: 38, imageBase64: userAvatar, borderColor: Color.white.opacity(0.35), borderWidth: 1)
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text(userName ?? story.user_name)
