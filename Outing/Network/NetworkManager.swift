@@ -552,15 +552,23 @@ struct CachedRemoteImage<Placeholder: View>: View {
     }
     
     var body: some View {
-        Group {
-            if let img = image {
-                Image(uiImage: img)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                placeholder()
-            }
-        }
+        // The picture is an overlay on a clear box, so its size can never push the layout around, it is clipped to
+        // the box, and `contentShape` limits touches to the box. A plain scaledToFill image keeps catching taps
+        // outside its clipped frame, which made the buttons above a tall photo (bell, "+") stop responding.
+        Color.clear
+            .overlay(
+                Group {
+                    if let img = image {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        placeholder()
+                    }
+                }
+            )
+            .clipped()
+            .contentShape(Rectangle())
         .task(id: urlString) {
             let key = cacheKey ?? (urlString.map { OutingDiskCache.stableKey($0) } ?? "")
             if !key.isEmpty, let cached = OutingDiskCache.shared.cachedImage(forKey: key) {

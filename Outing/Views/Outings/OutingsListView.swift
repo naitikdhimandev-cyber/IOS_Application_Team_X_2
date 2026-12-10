@@ -149,6 +149,7 @@ struct OutingsListView: View {
                     headerView
                         .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
                         .padding(.top, OutingsHomeConfig.headerTopPadding)
+                        .zIndex(10) // always above the cards below, so nothing can cover the bell and "+" buttons
                     
                     // Section for "Your outings" and the hero card
                     yourOutingsHeroSection
