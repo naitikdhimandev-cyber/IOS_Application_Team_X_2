@@ -19,7 +19,7 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>OutingAPIBaseURL</key>
-	<string>https://ios-app-backend-qjc7.vercel.app</string>
+	<string>https://ios-application-backend-2.vercel.app</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
