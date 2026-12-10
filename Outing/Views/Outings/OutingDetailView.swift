@@ -2129,6 +2129,41 @@ struct RoundedCornerShape: Shape {
 }
 
 // MARK: - Reference Map Snippet View (Real Geocoded Outing Venue Location)
+/// Shown in place of a real map until a spot is locked: a blurred map with a "not final yet" note.
+struct DecidingTogetherMapCover: View {
+    var height: CGFloat = 180
+    var cornerRadius: CGFloat = 22
+    
+    var body: some View {
+        // The map under the blur is only decoration (no pin, no real place), so nothing looks decided.
+        Map(initialPosition: .region(MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 30.3165, longitude: 78.0322),
+            span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+        )))
+        .allowsHitTesting(false)
+        .blur(radius: 9)
+        .frame(height: height)
+        .overlay(Color.white.opacity(0.35))
+        .overlay(
+            VStack(spacing: 6) {
+                Image(systemName: "person.3.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundColor(Color(hex: "FF6542"))
+                Text("Decide together")
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundColor(Color(hex: "111827"))
+                Text("Not final yet. Like the spots you want; the place appears here once everyone locks one.")
+                    .font(.system(size: 12, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .foregroundColor(Color(hex: "475569"))
+                    .padding(.horizontal, 24)
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .shadow(color: Color.black.opacity(0.06), radius: 6, y: 2)
+    }
+}
+
 struct OutingReferenceMapSnippetView: View {
     let outing: OutingDTO
     let lockedCards: [CardDTO]
@@ -2208,7 +2243,21 @@ struct OutingReferenceMapSnippetView: View {
         }
     }
     
+    /// Nothing is final: no locked card and no real venue chosen.
+    private var isUndecided: Bool {
+        let name = outing.venue_name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return lockedCards.isEmpty && (name.isEmpty || name == "Deciding Together")
+    }
+    
     var body: some View {
+        if isUndecided {
+            DecidingTogetherMapCover()
+        } else {
+            mapContent
+        }
+    }
+    
+    private var mapContent: some View {
         ZStack(alignment: .topTrailing) {
             Map(position: $cameraPosition) {
                 if destinationPoints.count > 1 {

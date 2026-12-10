@@ -717,20 +717,7 @@ struct OutingInviteDetailSheet: View {
         if hasVenue {
             mapLocationCard
         } else {
-            HStack(spacing: 12) {
-                Image(systemName: "hand.thumbsup.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Color(hex: "FF6542"))
-                Text("Deciding together. Vote on cards to lock the venue.")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(Color(hex: "475569"))
-                Spacer(minLength: 0)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .shadow(color: Color.black.opacity(0.03), radius: 6, y: 2)
+            DecidingTogetherMapCover(height: 170, cornerRadius: 20)
         }
     }
     
