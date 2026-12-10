@@ -108,18 +108,7 @@ struct OutingCardView: View {
                 // Stack of Attendee Bubbles
                 HStack(spacing: -8) {
                     ForEach(outing.rsvps.prefix(4)) { rsvp in
-                        ZStack {
-                            Circle()
-                                .fill(colorForUser(rsvp.user_name))
-                                .frame(width: 28, height: 28)
-                                .overlay(
-                                    Circle()
-                                        .stroke(OutingTheme.cardBackground, lineWidth: 2)
-                                )
-                            Text(String(rsvp.user_name.prefix(1)).uppercased())
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundColor(.white)
-                        }
+                        PersonAvatar(userId: rsvp.user_id, name: rsvp.user_name, size: 28, borderColor: OutingTheme.cardBackground, fontScale: 0.4)
                     }
                     
                     if outing.rsvps.count > 4 {

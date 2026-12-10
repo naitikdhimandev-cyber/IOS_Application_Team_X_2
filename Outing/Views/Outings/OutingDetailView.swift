@@ -681,14 +681,7 @@ struct OutingDetailView: View {
                         
                         ForEach(outing.rsvps) { rsvp in
                             HStack {
-                                Circle()
-                                    .fill(colorForUser(rsvp.user_name))
-                                    .frame(width: 32, height: 32)
-                                    .overlay(
-                                        Text(String(rsvp.user_name.prefix(1)).uppercased())
-                                            .font(.caption.bold())
-                                            .foregroundColor(.white)
-                                    )
+                                PersonAvatar(userId: rsvp.user_id, name: rsvp.user_name, size: 32)
                                 Text(rsvp.user_name)
                                     .font(.subheadline.weight(.medium))
                                     .foregroundColor(OutingTheme.primaryText)
@@ -1110,14 +1103,7 @@ struct OutingDetailView: View {
                                         .shadow(color: Color(hex: "FF6542").opacity(0.25), radius: 4, y: 2)
                                     } else {
                                         // Friend Received Message (Left Side)
-                                        Circle()
-                                            .fill(colorForUser(displayName))
-                                            .frame(width: 32, height: 32)
-                                            .overlay(
-                                                Text(String(displayName.prefix(1)).uppercased())
-                                                    .font(.system(size: 12, weight: .bold))
-                                                    .foregroundColor(.white)
-                                            )
+                                        PersonAvatar(userId: msg.sender_id, name: displayName, size: 32, fontScale: 0.38)
                                         
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(displayName)
@@ -2439,14 +2425,7 @@ struct InviteFriendsToOutingSheet: View {
                             let isJustInvited = invitedUserIds.contains(friend.id)
                             
                             HStack(spacing: 12) {
-                                Circle()
-                                    .fill(Color(hex: friend.avatar_color.isEmpty ? "FF6B4A" : friend.avatar_color))
-                                    .frame(width: 42, height: 42)
-                                    .overlay(
-                                        Text(String(friend.full_name.prefix(1)).uppercased())
-                                            .font(.headline.bold())
-                                            .foregroundColor(.white)
-                                    )
+                                PersonAvatar(userId: friend.id, name: friend.full_name, size: 42, colorHex: friend.avatar_color.isEmpty ? "FF6B4A" : friend.avatar_color, imageBase64: friend.profile_image_base64, fontScale: 0.4)
                                 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(friend.full_name)

@@ -174,14 +174,7 @@ struct CreateCrewSheet: View {
                                         }
                                     } label: {
                                         HStack(spacing: 12) {
-                                            Circle()
-                                                .fill(Color(hex: friend.avatar_color))
-                                                .frame(width: 36, height: 36)
-                                                .overlay(
-                                                    Text(String(friend.full_name.prefix(1)).uppercased())
-                                                        .font(.caption.bold())
-                                                        .foregroundColor(.white)
-                                                )
+                                            PersonAvatar(userId: friend.id, name: friend.full_name, size: 36, colorHex: friend.avatar_color, imageBase64: friend.profile_image_base64, fontScale: 0.4)
                                             
                                             Text(friend.full_name)
                                                 .font(.subheadline.bold())

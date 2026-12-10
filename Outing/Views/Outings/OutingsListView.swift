@@ -611,7 +611,7 @@ struct HeroCardView: View {
                 HStack(spacing: OutingsHomeConfig.heroAvatarOverlap) {
                     if !outing.rsvps.isEmpty {
                         ForEach(outing.rsvps.prefix(4)) { rsvp in
-                            UserAvatarBubble(name: rsvp.user_name, size: OutingsHomeConfig.heroAvatarSize)
+                            UserAvatarBubble(name: rsvp.user_name, size: OutingsHomeConfig.heroAvatarSize, userId: rsvp.user_id)
                         }
                         if outing.rsvps.count > 4 {
                             ZStack {
@@ -811,7 +811,7 @@ struct UpcomingOutingCard: View {
                 HStack(spacing: OutingsHomeConfig.upcomingAvatarOverlap) {
                     if !outing.rsvps.isEmpty {
                         ForEach(outing.rsvps.prefix(3)) { rsvp in
-                            UserAvatarBubble(name: rsvp.user_name, size: OutingsHomeConfig.upcomingAvatarSize)
+                            UserAvatarBubble(name: rsvp.user_name, size: OutingsHomeConfig.upcomingAvatarSize, userId: rsvp.user_id)
                         }
                     } else {
                         UserAvatarBubble(name: "You", size: OutingsHomeConfig.upcomingAvatarSize)
@@ -966,14 +966,7 @@ struct CircleMemoryCard: View {
             
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Circle()
-                        .fill(OutingsHomeConfig.brandCoral)
-                        .frame(width: 18, height: 18)
-                        .overlay(
-                            Text(String(memory.user_name.prefix(1)))
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundColor(.white)
-                        )
+                    PersonAvatar(userId: memory.user_id, name: memory.user_name, size: 18, colorHex: "FF6542", fontScale: 0.5)
                     
                     Text(memory.user_name)
                         .font(.system(size: 12, weight: .bold))
@@ -1014,19 +1007,11 @@ struct CircleMemoryCard: View {
 struct UserAvatarBubble: View {
     let name: String
     let size: CGFloat
+    var userId: String? = nil
     
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(colorForUser(name))
-                .frame(width: size, height: size)
-                .overlay(Circle().stroke(Color.white, lineWidth: 2))
-                .shadow(color: Color.black.opacity(0.15), radius: 3, y: 1)
-            
-            Text(String(name.prefix(1)).uppercased())
-                .font(.system(size: size * 0.42, weight: .bold))
-                .foregroundColor(.white)
-        }
+        PersonAvatar(userId: userId, name: name, size: size, borderColor: .white)
+            .shadow(color: Color.black.opacity(0.15), radius: 3, y: 1)
     }
     
     private func colorForUser(_ name: String) -> Color {
@@ -1618,14 +1603,7 @@ struct FriendCircleMemoryDetailSheet: View {
             
             // Friend Info Pill
             HStack(spacing: 8) {
-                Circle()
-                    .fill(OutingsHomeConfig.brandCoral)
-                    .frame(width: 28, height: 28)
-                    .overlay(
-                        Text(String(memory.user_name.prefix(1)).uppercased())
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(.white)
-                    )
+                PersonAvatar(userId: memory.user_id, name: memory.user_name, size: 28, colorHex: "FF6542", fontScale: 0.46)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(memory.user_name)

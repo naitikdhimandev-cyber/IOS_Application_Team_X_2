@@ -179,14 +179,7 @@ struct ProfileSheetView: View {
                     } else {
                         ForEach(realFriends) { friend in
                             HStack(spacing: 12) {
-                                Circle()
-                                    .fill(OutingTheme.brandOrange.opacity(0.15))
-                                    .frame(width: 34, height: 34)
-                                    .overlay(
-                                        Text(String(friend.full_name.prefix(1)).uppercased())
-                                            .font(.caption.bold())
-                                            .foregroundColor(OutingTheme.brandOrange)
-                                    )
+                                PersonAvatar(userId: friend.id, name: friend.full_name, size: 34, colorHex: friend.avatar_color, imageBase64: friend.profile_image_base64, fontScale: 0.4)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(friend.full_name)
                                         .font(.subheadline.bold())

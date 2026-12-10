@@ -329,7 +329,7 @@ struct SharedActivityView: View {
             HStack(spacing: -8) {
                 if !outing.rsvps.isEmpty {
                     ForEach(outing.rsvps.prefix(3)) { rsvp in
-                        UserAvatarBubble(name: rsvp.user_name, size: 26)
+                        UserAvatarBubble(name: rsvp.user_name, size: 26, userId: rsvp.user_id)
                     }
                 } else {
                     UserAvatarBubble(name: "You", size: 26)

@@ -250,14 +250,7 @@ struct CrewDetailView: View {
                             SharedActivityView(friendName: member.user_name, friendUsername: member.user_name)
                         } label: {
                             HStack(spacing: 12) {
-                                Circle()
-                                    .fill(OutingTheme.brandOrange.opacity(0.2))
-                                    .frame(width: 40, height: 40)
-                                    .overlay(
-                                        Text(String(member.user_name.prefix(1)).uppercased())
-                                            .font(.subheadline.bold())
-                                            .foregroundColor(OutingTheme.brandOrange)
-                                    )
+                                PersonAvatar(userId: member.user_id, name: member.user_name, size: 40, colorHex: "FF6542", fontScale: 0.4)
                                 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(member.user_name)
@@ -457,14 +450,7 @@ struct CrewDetailView: View {
                 } else {
                     List(availableFriendsToAdd) { friend in
                         HStack(spacing: 12) {
-                            Circle()
-                                .fill(Color(hex: friend.avatar_color))
-                                .frame(width: 40, height: 40)
-                                .overlay(
-                                    Text(String(friend.full_name.prefix(1)).uppercased())
-                                        .font(.subheadline.bold())
-                                        .foregroundColor(.white)
-                                )
+                            PersonAvatar(userId: friend.id, name: friend.full_name, size: 40, colorHex: friend.avatar_color, imageBase64: friend.profile_image_base64, fontScale: 0.4)
                             
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(friend.full_name)

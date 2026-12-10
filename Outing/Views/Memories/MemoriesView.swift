@@ -1074,14 +1074,7 @@ struct OutingGalleryDetailView: View {
                 HStack(spacing: 8) {
                     ForEach(attendeesList, id: \.self) { attendee in
                         HStack(spacing: 6) {
-                            Circle()
-                                .fill(colorForAttendee(attendee))
-                                .frame(width: 24, height: 24)
-                                .overlay(
-                                    Text(String(attendee.prefix(1)).uppercased())
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundColor(.white)
-                                )
+                            PersonAvatar(name: attendee, size: 24)
                             Text(attendee)
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundColor(OutingTheme.primaryText)
@@ -1395,20 +1388,7 @@ struct OutingGalleryDetailView: View {
                 
                 // Uploader Name Pill (Avatar circle + Name)
                 HStack(spacing: 6) {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: "FF6542"), Color(hex: "FF855D")],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 18, height: 18)
-                        .overlay(
-                            Text(String(memory.user_name.prefix(1)).uppercased())
-                                .font(.system(size: 9.5, weight: .bold))
-                                .foregroundColor(.white)
-                        )
+                    PersonAvatar(userId: memory.user_id, name: memory.user_name, size: 18, colorHex: "FF6542", fontScale: 0.52)
                     
                     Text(memory.user_name)
                         .font(.system(size: 11, weight: .semibold))
@@ -1742,20 +1722,7 @@ struct MemoryFullScreenView: View {
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundColor(.white)
                                 
-                                Circle()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [Color(hex: "FF6542"), Color(hex: "FF855D")],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                                    .frame(width: 22, height: 22)
-                                    .overlay(
-                                        Text(String(memory.user_name.prefix(1)).uppercased())
-                                            .font(.system(size: 10, weight: .bold))
-                                            .foregroundColor(.white)
-                                    )
+                                PersonAvatar(userId: memory.user_id, name: memory.user_name, size: 22, colorHex: "FF6542", fontScale: 0.46)
                             }
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)

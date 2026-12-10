@@ -474,14 +474,7 @@ struct ProximityActionSheet: View {
                                     triggerProximity(targetUser: user, actionType: actionType, outingId: outingId, outingTitle: outingTitle)
                                 } label: {
                                     HStack(spacing: 14) {
-                                        Circle()
-                                            .fill(Color(hex: user.avatar_color.isEmpty ? "FF6B4A" : user.avatar_color))
-                                            .frame(width: 46, height: 46)
-                                            .overlay(
-                                                Text(String(user.full_name.prefix(1)).uppercased())
-                                                    .font(.system(size: 18, weight: .bold))
-                                                    .foregroundStyle(.white)
-                                            )
+                                        PersonAvatar(userId: user.id, name: user.full_name, size: 46, colorHex: user.avatar_color.isEmpty ? "FF6B4A" : user.avatar_color, imageBase64: user.profile_image_base64, fontScale: 0.4)
                                         
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(user.full_name)
