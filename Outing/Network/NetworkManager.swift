@@ -20,6 +20,15 @@ struct OutingDTO: Codable, Identifiable {
     var rsvps: [RSVPDTO] = []
     var cards: [CardDTO] = []
     var messages: [MessageDTO] = []
+    var created_at: String? = nil
+    
+    /// When the outing was created (server time). nil for very old rows.
+    var createdDate: Date? {
+        guard let created = created_at, !created.isEmpty else { return nil }
+        let frac = ISO8601DateFormatter()
+        frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return ISO8601DateFormatter().date(from: created) ?? frac.date(from: created)
+    }
     
     var isLockedBool: Bool {
         (is_locked ?? 0) == 1

@@ -89,6 +89,9 @@ struct OutingsListView: View {
     @State private var selectedMemoryForDetails: MemoryDTO? = nil
     @State private var selectedSpotForOuting: ExploreSpotDTO? = nil
     @State private var showingAlertsSheet = false
+    /// Set by the Alerts sheet when the user joins an outing; once the sheet has closed we push that outing here.
+    @State private var outingToOpenAfterAlerts: String? = nil
+    @State private var pushedOutingId: String? = nil
     
     private var currentUserId: String? {
         AuthManager.shared.currentUser?.id
@@ -173,6 +176,9 @@ struct OutingsListView: View {
             }
             .refreshable {
                 await NetworkManager.shared.syncIfNeeded(includeFullSync: true)
+            }
+            .navigationDestination(item: $pushedOutingId) { outingId in
+                OutingDetailView(outingId: outingId)
             }
             .background(OutingTheme.background.ignoresSafeArea())
             .navigationBarHidden(true)
@@ -279,8 +285,13 @@ struct OutingsListView: View {
                         .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
                     }
                     .buttonStyle(.plain)
-                    .sheet(isPresented: $showingAlertsSheet) {
-                        AlertsView()
+                    .sheet(isPresented: $showingAlertsSheet, onDismiss: {
+                        if let id = outingToOpenAfterAlerts {
+                            outingToOpenAfterAlerts = nil
+                            pushedOutingId = id
+                        }
+                    }) {
+                        AlertsView(onOpenOuting: { id in outingToOpenAfterAlerts = id })
                     }
                     
                     // Separate Coral "+" Circle Button

@@ -7,7 +7,9 @@ struct AlertsView: View {
     private let net = NetworkManager.shared
     
     @State private var selectedInviteOuting: OutingDTO? = nil
-    @State private var navigatedOutingId: String? = nil
+    /// Called after the user joins from an invite. The Outings screen closes this sheet and opens the outing there
+    /// as a normal pushed screen (not a sheet inside a sheet).
+    var onOpenOuting: ((String) -> Void)? = nil
     
     var currentUserName: String {
         AuthManager.shared.currentUser?.fullName ?? "You"
@@ -97,17 +99,8 @@ struct AlertsView: View {
             .sheet(item: $selectedInviteOuting) { outing in
                 OutingInviteDetailSheet(outing: outing) { joinedOuting in
                     selectedInviteOuting = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        navigatedOutingId = joinedOuting.id
-                    }
-                }
-            }
-            .navigationDestination(isPresented: Binding(
-                get: { navigatedOutingId != nil },
-                set: { if !$0 { navigatedOutingId = nil } }
-            )) {
-                if let oId = navigatedOutingId {
-                    OutingDetailView(outingId: oId)
+                    onOpenOuting?(joinedOuting.id)
+                    dismiss()
                 }
             }
         }
@@ -395,54 +388,87 @@ struct AlertsView: View {
     }
 }
 
-// MARK: - Outing Invite Details Sheet (Image 3)
+
+// MARK: - Outing Invite Details Sheet
 struct OutingInviteDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
-    let outing: OutingDTO
+    private let net = NetworkManager.shared
+    let seedOuting: OutingDTO
     var onJoined: ((OutingDTO) -> Void)? = nil
     
     @State private var isJoining = false
     @State private var hasJoined = false
+    @State private var isDeclining = false
+    @State private var showingActionFailed = false
+    @State private var venueCoordinate: CLLocationCoordinate2D? = nil
+    
+    /// At most this many names are listed; the rest become "+N more" so the card never grows.
+    private let maxNamesShown = 3
+    
+    init(outing: OutingDTO, onJoined: ((OutingDTO) -> Void)? = nil) {
+        self.seedOuting = outing
+        self.onJoined = onJoined
+    }
+    
+    /// The newest copy from the app's synced data (refreshed every few seconds while this sheet is open),
+    /// falling back to the one that was tapped. This is what makes "who's going" live.
+    private var outing: OutingDTO {
+        net.outings.first(where: { $0.id == seedOuting.id }) ?? seedOuting
+    }
     
     var currentUserName: String {
         AuthManager.shared.currentUser?.fullName ?? "You"
     }
     
-    var isAlreadyGoing: Bool {
-        hasJoined || outing.rsvps.contains { r in
-            let isMe: Bool
-            if let uid = AuthManager.shared.currentUser?.id, let rid = r.user_id, !rid.isEmpty {
-                isMe = rid == uid
-            } else {
-                isMe = r.user_name.lowercased() == currentUserName.lowercased()
-            }
-            return isMe && r.status.lowercased() == "going"
+    private func isMe(_ r: RSVPDTO) -> Bool {
+        if let uid = AuthManager.shared.currentUser?.id, let rid = r.user_id, !rid.isEmpty {
+            return rid == uid
         }
+        return r.user_name.lowercased() == currentUserName.lowercased()
     }
     
-    // Attending RSVPs
+    var isAlreadyGoing: Bool {
+        hasJoined || outing.rsvps.contains { isMe($0) && $0.status.lowercased() == "going" }
+    }
+    
+    // Everyone currently going (the host counts)
     var goingMembers: [RSVPDTO] {
         outing.rsvps.filter { $0.status.lowercased() == "going" }
     }
     
-    // Fallback names if RSVPs are empty
-    var attendeeDisplayNames: String {
-        if !goingMembers.isEmpty {
-            let names = goingMembers.map { $0.user_name }
-            if names.count == 1 { return names[0] }
-            if names.count == 2 { return "\(names[0]) & \(names[1])" }
-            return "\(names[0]), \(names[1]), & \(names.count - 2) others"
-        }
-        let host = outing.creator_name ?? "Host"
-        return "\(host) is going"
-    }
-    
     var attendeeCount: Int {
-        goingMembers.isEmpty ? 1 : goingMembers.count
+        max(goingMembers.count, 1)
     }
     
-    var venueDisplayCoordinates: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: 30.2982, longitude: 78.0772)
+    /// "Rayyan", "Rayyan & Asha", "Rayyan, Asha, Dev +2 more"
+    var attendeeDisplayNames: String {
+        let names = goingMembers.map { $0.user_name }
+        if names.isEmpty { return "\(outing.creator_name ?? "Host") is going" }
+        let shown = Array(names.prefix(maxNamesShown))
+        var text: String
+        switch shown.count {
+        case 1: text = shown[0]
+        case 2: text = "\(shown[0]) & \(shown[1])"
+        default: text = shown.joined(separator: ", ")
+        }
+        let extra = names.count - shown.count
+        if extra > 0 { text += " +\(extra) more" }
+        return text
+    }
+    
+    private var trimmedNotes: String {
+        outing.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    
+    private var hasVenue: Bool {
+        !outing.venue_name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    
+    private var venueQuery: String {
+        [outing.venue_name, outing.venue_address]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
     }
     
     var body: some View {
@@ -454,7 +480,6 @@ struct OutingInviteDetailSheet: View {
                 VStack(spacing: 0) {
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 18) {
-                            // Top Close Button (Image 3)
                             HStack {
                                 Button {
                                     dismiss()
@@ -472,45 +497,89 @@ struct OutingInviteDetailSheet: View {
                             }
                             .padding(.top, 14)
                             
-                            // Title
                             Text("Outing details")
                                 .font(.system(size: 28, weight: .bold, design: .rounded))
                                 .foregroundStyle(Color(hex: "111827"))
                             
-                            // 1. Hero Card (Coral Gradient)
                             heroCard
-                            
-                            // 2. Who's Going Card
                             whosGoingCard
                             
-                            // 3. The Plan Card
-                            thePlanCard
+                            // The plan: only when the host actually wrote something
+                            if !trimmedNotes.isEmpty {
+                                thePlanCard
+                            }
                             
-                            // 4. Map & Directions Card
-                            mapLocationCard
+                            locationSection
                         }
                         .padding(.horizontal, 16)
                         .padding(.bottom, 24)
                     }
                     
-                    // 5. Big Bottom Action Button
                     bottomActionButton
                 }
             }
         }
+        .task {
+            // Vercel has no live push channel, so poll while the sheet is open: new joiners, a changed venue or
+            // new notes appear within a few seconds without the user doing anything.
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                if Task.isCancelled { break }
+                await net.fetchOutings()
+            }
+        }
+        .task(id: venueQuery) {
+            await locateVenue()
+        }
+        .alert("Something went wrong", isPresented: $showingActionFailed) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Your response could not be saved. Please check your connection and try again.")
+        }
     }
     
-    // MARK: - 1. Hero Card (Coral Gradient)
+    // MARK: - Avatar (profile photo when the person has one, otherwise their initial)
+    @ViewBuilder
+    private func personAvatar(userId: String?, name: String, color: String, size: CGFloat, border: Bool = false) -> some View {
+        let image = profileImage(userId: userId, name: name)
+        Group {
+            if let image = image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else {
+                Circle()
+                    .fill(Color(hex: color))
+                    .frame(width: size, height: size)
+                    .overlay(
+                        Text(String(name.prefix(1)).uppercased())
+                            .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                    )
+            }
+        }
+        .overlay(Circle().stroke(Color.white, lineWidth: border ? 2 : 0))
+    }
+    
+    private func profileImage(userId: String?, name: String) -> UIImage? {
+        if let uid = userId, !uid.isEmpty {
+            if let me = AuthManager.shared.currentUser, me.id == uid, let img = me.uiImage { return img }
+            if let user = net.registeredUsers.first(where: { $0.id == uid }) { return user.uiImage }
+        }
+        return net.registeredUsers.first(where: { $0.full_name.lowercased() == name.lowercased() })?.uiImage
+    }
+    
+    // MARK: - 1. Hero Card
     private var heroCard: some View {
         let hostName = outing.creator_name ?? "Host"
-        let hostAvatar = NetworkManager.shared.registeredUsers.first(where: { $0.full_name.lowercased() == hostName.lowercased() })?.uiImage
         
         return VStack(alignment: .leading, spacing: 12) {
             Text(outing.title)
                 .font(.system(size: 28, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
             
-            // Date & Time Row
             HStack(spacing: 8) {
                 Image(systemName: "calendar")
                     .font(.system(size: 14, weight: .medium))
@@ -521,28 +590,15 @@ struct OutingInviteDetailSheet: View {
                     .foregroundStyle(.white.opacity(0.95))
             }
             
-            // Host Row
             HStack(spacing: 8) {
-                if let avatar = hostAvatar {
-                    Image(uiImage: avatar)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 24, height: 24)
-                        .clipShape(Circle())
-                } else {
-                    Circle()
-                        .fill(Color.white.opacity(0.25))
-                        .frame(width: 24, height: 24)
-                        .overlay(
-                            Text(String(hostName.prefix(1)).uppercased())
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
-                        )
-                }
+                personAvatar(userId: outing.creator_id, name: hostName, color: "FFFFFF40", size: 24)
                 
-                Text("Hosted by \(hostName) · \(timeAgo(date: outing.parsedDate))")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.9))
+                // Re-evaluated every 30 s so "Just now" becomes "5 min ago", "1h ago" ... on its own.
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text(hostLine(hostName: hostName, now: context.date))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -558,9 +614,26 @@ struct OutingInviteDetailSheet: View {
         .shadow(color: Color(hex: "FF5029").opacity(0.28), radius: 10, y: 5)
     }
     
+    private func hostLine(hostName: String, now: Date) -> String {
+        guard let created = outing.createdDate else { return "Hosted by \(hostName)" }
+        return "Hosted by \(hostName) · \(relativeTime(from: created, now: now))"
+    }
+    
+    private func relativeTime(from date: Date, now: Date) -> String {
+        let diff = max(0, Int(now.timeIntervalSince(date)))
+        if diff < 60 { return "Just now" }
+        if diff < 3600 { return "\(diff / 60) min ago" }
+        if diff < 86400 { return "\(diff / 3600)h ago" }
+        return "\(diff / 86400)d ago"
+    }
+    
     // MARK: - 2. Who's Going Card
     private var whosGoingCard: some View {
-        HStack {
+        let palette = ["FF6542", "3B82F6", "10B981", "F59E0B"]
+        let members = Array(goingMembers.prefix(maxNamesShown))
+        let extra = goingMembers.count - members.count
+        
+        return HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Who's Going · \(attendeeCount) going")
                     .font(.system(size: 15, weight: .bold, design: .rounded))
@@ -574,23 +647,26 @@ struct OutingInviteDetailSheet: View {
             
             Spacer()
             
-            // Overlapping Avatars + Chevron
-            let avatarPalette = ["FF6542", "3B82F6", "10B981", "F59E0B"]
             HStack(spacing: -8) {
-                if !goingMembers.isEmpty {
-                    ForEach(Array(goingMembers.prefix(3).enumerated()), id: \.element.id) { idx, member in
-                        avatarBubble(name: member.user_name, color: avatarPalette[idx % avatarPalette.count])
-                    }
+                if members.isEmpty {
+                    personAvatar(userId: outing.creator_id, name: outing.creator_name ?? "Host", color: palette[0], size: 30, border: true)
                 } else {
-                    let host = outing.creator_name ?? "Host"
-                    avatarBubble(name: host, color: "FF6542")
+                    ForEach(Array(members.enumerated()), id: \.element.id) { idx, member in
+                        personAvatar(userId: member.user_id, name: member.user_name, color: palette[idx % palette.count], size: 30, border: true)
+                    }
+                    if extra > 0 {
+                        Circle()
+                            .fill(Color(hex: "E2E8F0"))
+                            .frame(width: 30, height: 30)
+                            .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                            .overlay(
+                                Text("+\(extra)")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(Color(hex: "475569"))
+                            )
+                    }
                 }
             }
-            
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Color(hex: "94A3B8"))
-                .padding(.leading, 6)
         }
         .padding(16)
         .background(Color.white)
@@ -598,30 +674,9 @@ struct OutingInviteDetailSheet: View {
         .shadow(color: Color.black.opacity(0.03), radius: 6, y: 2)
     }
     
-    private func avatarBubble(name: String, color: String) -> some View {
-        Circle()
-            .fill(Color(hex: color))
-            .frame(width: 30, height: 30)
-            .overlay(
-                Circle().stroke(Color.white, lineWidth: 2)
-            )
-            .overlay(
-                Text(String(name.prefix(1)).uppercased())
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-            )
-    }
-    
-    // MARK: - 3. The Plan Card
+    // MARK: - 3. The Plan Card (shown only when the host wrote a note)
     private var thePlanCard: some View {
-        let planNotes = outing.notes.isEmpty
-            ? "Bring Uno, card games, and a speaker—grab some snacks & cold drinks on the way! 😎🤘"
-            : outing.notes
-        
-        let tags: [String] = [
-            outing.venue_category.isEmpty ? "Outdoors" : outing.venue_category,
-            "Bring snacks"
-        ]
+        let category = outing.venue_category.trimmingCharacters(in: .whitespacesAndNewlines)
         
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
@@ -633,24 +688,21 @@ struct OutingInviteDetailSheet: View {
                     .foregroundStyle(Color(hex: "FF6542"))
             }
             
-            Text(planNotes)
+            Text(trimmedNotes)
                 .font(.system(size: 14))
                 .foregroundStyle(Color(hex: "334155"))
                 .lineSpacing(3)
             
-            // Tags / Badges
-            HStack(spacing: 8) {
-                ForEach(tags, id: \.self) { tag in
-                    Text(tag)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color(hex: "475569"))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color(hex: "F1F5F9"))
-                        .clipShape(Capsule())
-                }
+            if !category.isEmpty {
+                Text(category)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color(hex: "475569"))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color(hex: "F1F5F9"))
+                    .clipShape(Capsule())
+                    .padding(.top, 4)
             }
-            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -659,53 +711,69 @@ struct OutingInviteDetailSheet: View {
         .shadow(color: Color.black.opacity(0.03), radius: 6, y: 2)
     }
     
-    // MARK: - 4. Map & Location Card
+    // MARK: - 4. Location (nothing is shown or defaulted until a venue is really chosen)
+    @ViewBuilder
+    private var locationSection: some View {
+        if hasVenue {
+            mapLocationCard
+        } else {
+            HStack(spacing: 12) {
+                Image(systemName: "hand.thumbsup.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(Color(hex: "FF6542"))
+                Text("Deciding together. Vote on cards to lock the venue.")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color(hex: "475569"))
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .shadow(color: Color.black.opacity(0.03), radius: 6, y: 2)
+        }
+    }
+    
     private var mapLocationCard: some View {
-        let venueName = outing.venue_name.isEmpty ? "Raipur Park" : outing.venue_name
-        let venueAddress = outing.venue_address.isEmpty ? "Meeting spot" : outing.venue_address
+        let venueName = outing.venue_name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let venueAddress = outing.venue_address.trimmingCharacters(in: .whitespacesAndNewlines)
         
-        return ZStack(alignment: .bottom) {
-            // Interactive Map View
-            Map(initialPosition: .region(
-                MKCoordinateRegion(
-                    center: venueDisplayCoordinates,
-                    span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)
-                )
-            )) {
-                Annotation(venueName, coordinate: venueDisplayCoordinates) {
-                    ZStack {
-                        Circle()
-                            .fill(Color(hex: "FF6542").opacity(0.2))
-                            .frame(width: 44, height: 44)
-                        Circle()
-                            .fill(Color(hex: "FF6542"))
-                            .frame(width: 24, height: 24)
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: 10, height: 10)
+        return VStack(spacing: 0) {
+            // The map is drawn only once the venue has really been located; we never show a made-up position.
+            if let coordinate = venueCoordinate {
+                Map(initialPosition: .region(
+                    MKCoordinateRegion(center: coordinate, span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012))
+                )) {
+                    Annotation(venueName, coordinate: coordinate) {
+                        ZStack {
+                            Circle().fill(Color(hex: "FF6542").opacity(0.2)).frame(width: 44, height: 44)
+                            Circle().fill(Color(hex: "FF6542")).frame(width: 24, height: 24)
+                            Circle().fill(Color.white).frame(width: 10, height: 10)
+                        }
                     }
                 }
+                .id("\(coordinate.latitude),\(coordinate.longitude)")
+                .frame(height: 150)
+                .allowsHitTesting(false)
             }
-            .frame(height: 150)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .allowsHitTesting(false)
             
-            // Floating Location Bar
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(venueName)
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .foregroundStyle(Color(hex: "111827"))
                     
-                    Text(venueAddress)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color(hex: "64748B"))
+                    if !venueAddress.isEmpty {
+                        Text(venueAddress)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color(hex: "64748B"))
+                    }
                 }
                 
                 Spacer()
                 
                 Button {
-                    openDirections(venue: venueName)
+                    openDirections()
                 } label: {
                     HStack(spacing: 4) {
                         Text("Directions")
@@ -718,14 +786,30 @@ struct OutingInviteDetailSheet: View {
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
             .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .shadow(color: Color.black.opacity(0.08), radius: 6, y: 2)
-            .padding(10)
         }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .shadow(color: Color.black.opacity(0.03), radius: 6, y: 2)
+    }
+    
+    /// Finds the real position of the chosen venue (Apple Maps search). Leaves the map hidden if it cannot.
+    private func locateVenue() async {
+        guard hasVenue, !venueQuery.isEmpty else {
+            venueCoordinate = nil
+            return
+        }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = venueQuery
+        if let here = LocationManager.shared.userLocation {
+            request.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: 50_000, longitudinalMeters: 50_000)
+        }
+        do {
+            let response = try await MKLocalSearch(request: request).start()
+            venueCoordinate = response.mapItems.first?.placemark.coordinate
+        } catch {
+            venueCoordinate = nil
+        }
     }
     
     // MARK: - 5. Bottom Action Button
@@ -735,15 +819,22 @@ struct OutingInviteDetailSheet: View {
                 Button {
                     declineOutingAction()
                 } label: {
-                    Text("Decline")
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color(hex: "64748B"))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                        .background(Color(hex: "F1F5F9"))
-                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    Group {
+                        if isDeclining {
+                            ProgressView()
+                        } else {
+                            Text("Decline")
+                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Color(hex: "64748B"))
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .background(Color(hex: "F1F5F9"))
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .disabled(isDeclining || isJoining)
             }
             
             Button {
@@ -779,7 +870,7 @@ struct OutingInviteDetailSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .shadow(color: Color(hex: "FF5029").opacity(isAlreadyGoing ? 0 : 0.3), radius: 8, y: 4)
             }
-            .disabled(isJoining)
+            .disabled(isJoining || isDeclining)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -793,33 +884,47 @@ struct OutingInviteDetailSheet: View {
     }
     
     // MARK: - Actions
+    /// Declining is saved on the server and the host is told in the outing chat ("X declined the invite.").
     private func declineOutingAction() {
+        guard !isDeclining else { return }
+        isDeclining = true
         HapticFeedbackEngine.impact(.light)
         Task {
-            await NetworkManager.shared.updateRSVP(outingId: outing.id, userName: currentUserName, status: "Declined")
+            let saved = await NetworkManager.shared.updateRSVP(outingId: outing.id, userName: currentUserName, status: "Declined")
             await MainActor.run {
-                dismiss()
+                isDeclining = false
+                if saved {
+                    dismiss()
+                } else {
+                    showingActionFailed = true
+                }
             }
         }
     }
+    
     private func joinOutingAction() {
         if isAlreadyGoing {
             dismiss()
             onJoined?(outing)
             return
         }
-        
+        guard !isJoining else { return }
         isJoining = true
         HapticFeedbackEngine.impact(.medium)
         
         Task {
-            await NetworkManager.shared.updateRSVP(outingId: outing.id, userName: currentUserName, status: "Going")
+            let saved = await NetworkManager.shared.updateRSVP(outingId: outing.id, userName: currentUserName, status: "Going")
             await MainActor.run {
                 isJoining = false
+                guard saved else {
+                    showingActionFailed = true
+                    return
+                }
                 hasJoined = true
                 HapticFeedbackEngine.success()
                 
-                // Short delay to show joined feedback then dismiss & navigate
+                // Short delay to show the joined state, then hand over to the Outings screen,
+                // which opens the outing as a normal screen.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                     dismiss()
                     onJoined?(outing)
@@ -828,8 +933,8 @@ struct OutingInviteDetailSheet: View {
         }
     }
     
-    private func openDirections(venue: String) {
-        let query = venue.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+    private func openDirections() {
+        let query = venueQuery.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         if let url = URL(string: "http://maps.apple.com/?daddr=\(query)") {
             UIApplication.shared.open(url)
         }
@@ -839,12 +944,5 @@ struct OutingInviteDetailSheet: View {
         let df = DateFormatter()
         df.dateFormat = "EEE, d MMM · h:mm a"
         return df.string(from: outing.parsedDate)
-    }
-    
-    private func timeAgo(date: Date) -> String {
-        let diff = Int(Date().timeIntervalSince(date))
-        if diff < 3600 { return "Just now" }
-        if diff < 86400 { return "\(diff / 3600)h ago" }
-        return "\(diff / 86400)d ago"
     }
 }
